@@ -1,6 +1,6 @@
+#!/usr/bin/env python3
 import matplotlib
 matplotlib.use("Agg")
-#!/usr/bin/env python3
 """
 run_all.py - AStock Alpha Lab V6 - Execution Layer
 =============================================================
@@ -211,3 +211,4 @@ def _show_db_summary():
 
 if __name__ == "__main__":
     main()
+
