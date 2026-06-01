@@ -429,7 +429,7 @@ def generate_enhanced_report(
         "查询示例:",
         "",
         "```python",
-        "from data.factor_db import query_factor_metrics, query_portfolios",
+        "from db.factor_db import query_factor_metrics, query_portfolios",
         "",
         "# 查询因子 IC 历史",
         "df = query_factor_metrics(factor_name='momentum_20')",

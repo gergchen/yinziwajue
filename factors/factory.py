@@ -29,6 +29,7 @@ _FACTOR_MODULES = [
     "factors.quality",
     "factors.volume_price",
     "factors.advanced_momentum",
+    "factors.short_term",
 ]
 
 # 保证只导入一次
