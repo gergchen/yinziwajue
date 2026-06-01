@@ -5,8 +5,11 @@ compare_strategies.py — 策略净值曲线叠加对比
 同时跑多个策略，画叠加净值曲线。
 用法:  python compare_strategies.py
 """
-import sys, json
+import sys, json, io
 from pathlib import Path
+
+# 强制 UTF-8 输出，避免 Windows GBK 编码问题
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 import pandas as pd
 import numpy as np
@@ -41,7 +44,7 @@ OUTPUT_DIR.mkdir(exist_ok=True)
 
 
 def run_strategy(name, factors, top_n, freq, df, factor_data):
-    print(f"  ▶ {name} ... ", end="", flush=True)
+    print(f"  -> {name} ... ", end="", flush=True)
     trader = ShortTermTrader(df, factor_data, top_n, factors, freq,
                              INITIAL_CASH, HOLDING_COST)
     while trader.step():
@@ -94,7 +97,7 @@ def plot_comparison(results):
     ax1.legend(loc="upper left", fontsize=9, facecolor="#1a1a2e",
                edgecolor="#333", labelcolor="white")
     ax1.grid(True, alpha=0.15, color="white")
-    ax1.set_title("短线因子策略对比 · 848天日频轮动",
+    ax1.set_title("短线因子策略对比 - 848天日频轮动",
                   color="white", fontsize=14, fontweight="bold", pad=15)
 
     # 回撤图
@@ -116,7 +119,7 @@ def plot_comparison(results):
     plt.tight_layout()
     path = OUTPUT_DIR / "strategy_comparison.png"
     plt.savefig(path, dpi=150, bbox_inches="tight", facecolor="#1a1a2e")
-    print(f"\n  📊 对比图已保存: {path}")
+    print(f"\n  [图] 对比图已保存: {path}")
     plt.close()
 
 
@@ -157,7 +160,7 @@ def save_results(results):
     df = pd.DataFrame(rows)
     path = OUTPUT_DIR / "comparison_summary.csv"
     df.to_csv(path, index=False, encoding="utf-8-sig")
-    print(f"  📋 汇总表: {path}")
+    print(f"  [表] 汇总表: {path}")
 
 
 def main():
@@ -189,7 +192,7 @@ def main():
     plot_comparison(results)
     save_results(results)
 
-    print(f"\n✅ 全部完成。文件在 {OUTPUT_DIR}/")
+    print(f"\n全部完成。文件在 {OUTPUT_DIR}/")
     print(f"   对比图: strategy_comparison.png")
     print(f"   汇总表: comparison_summary.csv")
 
