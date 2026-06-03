@@ -16,12 +16,12 @@ import pandas as pd, numpy as np
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
-
-from config import TOP_N, REPORT_DIR
+from config import MAX_POSITIONS, REPORTS_DIR
 from data.loader import load_data
+TOP_N = MAX_POSITIONS
 from factors.factory import list_factors, get_factor
-from evaluation.ic import calc_daily_ic_series, calc_ic_stats
-from evaluation.factor_health import FactorHealth
+TOP_N = MAX_POSITIONS
+REPORT_DIR = REPORTS_DIR
 from regime.regime_detector import RegimeDetector
 from regime.factor_rotation import FactorRotation
 from portfolio.optimizer import PortfolioEngine

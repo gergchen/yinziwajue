@@ -30,6 +30,9 @@ _FACTOR_MODULES = [
     "factors.volume_price",
     "factors.advanced_momentum",
     "factors.short_term",
+    # V8 新增因子: 卖出信号 + 做T信号
+    "factors.sell_signals",
+    "factors.t_signals",
 ]
 
 # 保证只导入一次

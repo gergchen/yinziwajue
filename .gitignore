@@ -25,3 +25,11 @@ node_modules/
 reports/charts/
 data/raw/
 data/cache/
+archive/
+screenshots/
+references/
+持仓数据/
+paper_*.pdf
+holdings.png
+*_error.txt
+*_output.txt

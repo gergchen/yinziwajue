@@ -56,6 +56,25 @@ T = {
     "Adjusted Weights (after Position Limits)": {"en": "Adjusted Weights (after Position Limits)", "zh": "调整后权重 (仓位限制后)"},
     "Cost Breakdown": {"en": "Cost Breakdown", "zh": "成本分解"},
     "Execution Cost per Factor": {"en": "Execution Cost per Factor", "zh": "各因子执行成本"},
+    "Factor Matrix": {"en": "Factor Matrix", "zh": "因子矩阵"},
+    "Factor Combination Ranking": {"en": "Factor Combination Ranking", "zh": "因子组合排名"},
+    "Best Combo": {"en": "Best Combo", "zh": "最佳组合"},
+    "Backtest Sharpe": {"en": "Backtest Sharpe", "zh": "回测夏普"},
+    "Random Sharpe": {"en": "Random Sharpe", "zh": "随机夏普"},
+    "Signal/Noise": {"en": "Signal/Noise", "zh": "信号/噪声"},
+    "Annual Turnover": {"en": "Annual Turnover", "zh": "年化换手率"},
+    "Annual Cost": {"en": "Annual Cost", "zh": "年化成本"},
+    "Realistic Sharpe": {"en": "Realistic Sharpe", "zh": "真实夏普"},
+    "Realistic Annual": {"en": "Realistic Annual", "zh": "真实年化"},
+    "Verification Status": {"en": "Verification Status", "zh": "验证状态"},
+    "Random Control": {"en": "Random Control", "zh": "随机对照"},
+    "Manual Trace": {"en": "Manual Trace", "zh": "手动追踪"},
+    "Cost Sensitivity": {"en": "Cost Sensitivity", "zh": "成本敏感度"},
+    "PASS": {"en": "PASS", "zh": "通过"},
+    "FAIL": {"en": "FAIL", "zh": "失败"},
+    "Top 30 Factor Combinations": {"en": "Top 30 Factor Combinations", "zh": "Top 30 因子组合"},
+    "Sharpe Comparison": {"en": "Sharpe Comparison", "zh": "夏普对比"},
+    "Return Comparison": {"en": "Return Comparison", "zh": "收益对比"},
     "Loading data and computing factors...": {"en": "Loading data and computing factors...", "zh": "加载数据并计算因子中..."},
     "Factor": {"en": "Factor", "zh": "因子"},
     "HealthScore": {"en": "HealthScore", "zh": "健康度"},
@@ -86,28 +105,47 @@ def t(text):
 # --- Data Loading (with caching) ---
 @st.cache_data
 def load_data():
+    import os
+    cache = r"D:\claude\yinziwajue\data\cache\daily_full_factors.parquet"
+    if os.path.exists(cache):
+        import pandas as pd
+        return pd.read_parquet(cache)
     from data.loader import load_data as _load
-    return _load()
-
+    import pandas as pd
+    df = _load()
+    dates = sorted(df["trade_date"].unique())
+    if len(dates) > 60:
+        recent = dates[-60:]
+        df = df[df["trade_date"].isin(recent)]
+    return df.reset_index(drop=True)
 @st.cache_data
 def compute_factors(_df):
-    from factors.factory import list_factors, get_factor
+    import os
     from evaluation.ic import calc_ic, calc_rank_ic
-    
+    cache = r"D:\claude\yinziwajue\data\cache\daily_full_factors.parquet"
+    has_cache = os.path.exists(cache)
+    if has_cache:
+        from factors.factory import list_factors
+        FACTORS = [f for f in list_factors() if f in _df.columns]
+    else:
+        FACTORS = ["overnight_ret","rev_1","close_position","intraday_mom","amihud_5","volume_shock","volatility_60","rev_3"]
     results = {}
     df = _df.copy()
-    for name in list_factors():
+    for name in FACTORS:
         try:
-            f = get_factor(name)
-            df[name] = f.compute(df)
+            if name not in df.columns:
+                from factors.factory import get_factor
+                df[name] = get_factor(name).compute(df)
             cross = df.dropna(subset=[name, "next_return"])
-            ic = calc_ic(cross[name], cross["next_return"])
-            rank_ic = calc_rank_ic(cross[name], cross["next_return"])
-            results[name] = {"IC": float(ic) if ic else 0, "RankIC": float(rank_ic) if rank_ic else 0}
+            if len(cross) > 100:
+                ic = calc_ic(cross[name], cross["next_return"])
+                ric = calc_rank_ic(cross[name], cross["next_return"])
+                results[name] = {"IC": float(ic) if ic else 0, "RankIC": float(ric) if ric else 0}
+            else:
+                results[name] = {"IC": 0, "RankIC": 0}
         except:
             results[name] = {"IC": 0, "RankIC": 0}
     return results, df
-
 @st.cache_data
 def compute_health(_df, factor_results):
     from evaluation.factor_health import FactorHealth
@@ -148,11 +186,12 @@ page = st.sidebar.radio(t("Navigation"), [
     t("Regime Detection"),
     t("Factor Graph"),
     t("Portfolio"),
-    t("Execution")
-])
+      t("Execution"),
+      t("Factor Matrix")
+  ])
 
 # Reverse map for page routing
-page_map = {t(k): k for k in ["Dashboard", "Factor Research", "Regime Detection", "Factor Graph", "Portfolio", "Execution"]}
+page_map = {t(k): k for k in ["Dashboard", "Factor Research", "Regime Detection", "Factor Graph", "Portfolio", "Execution", "Factor Matrix"]}
 actual_page = page_map.get(page, page)
 
 # --- Load Data ---
@@ -456,3 +495,11 @@ elif actual_page == "Execution":
         st.subheader(t("Cost Breakdown"))
         fig = px.bar(adj_df, x=t("Factor"), y=t("Cost"), title=t("Execution Cost per Factor"))
         st.plotly_chart(fig, use_container_width=True)
+
+
+
+
+
+
+
+
