@@ -14,6 +14,7 @@
 import pandas as pd
 import numpy as np
 from pathlib import Path
+from datetime import datetime
 import re
 
 
@@ -24,7 +25,9 @@ POLICY_KEYWORDS = {
 }
 
 
-def download_cctv_news(start_date='20220901', end_date='20260601', cache_dir='d:/claude/yinziwajue/data/raw'):
+def download_cctv_news(start_date='20220901', end_date=None, cache_dir='d:/claude/yinziwajue/data/raw'):
+    if end_date is None:
+        end_date = datetime.now().strftime('%Y%m%d')
     """
     下载央视新闻联播数据。
     

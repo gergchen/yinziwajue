@@ -1,42 +1,30 @@
-import pandas as pd
-import numpy as np
-
+"""regime/factor_rotation.py"""
+import pandas as pd, numpy as np
 
 class FactorRotation:
-
-    def __init__(self, factor_health_df, factor_ic_df, rotation_config=None):
-        self.factor_health_df = factor_health_df
-        self.factor_ic_df = factor_ic_df
-        
-        self.rotation_config = rotation_config or {
-            'bull': ['momentum', 'trend'],
-            'bear': ['volatility', 'reversal'],
-            'sideways': ['efficiency', 'mean_reversion'],
-            'high_vol': ['liquidity', 'risk']
+    def __init__(self, health_df=None, ic_df=None):
+        self.health = health_df if health_df is not None else pd.DataFrame()
+        self.ic = ic_df if ic_df is not None else pd.DataFrame()
+        self.rotation_config = {
+            "bull": ["momentum", "quality", "efficiency", "mean_reversion"],
+            "sideways": ["mean_reversion", "efficiency", "liquidity"],
+            "bear": ["risk", "liquidity"],
+            "high_vol": ["risk", "liquidity"],
         }
 
-    def select_factors(self, current_state, threshold=60):
-        categories = self.rotation_config.get(current_state, [])
-        
-        candidates = self.factor_health_df[
-            (self.factor_health_df['category'].isin(categories)) &
-            (self.factor_health_df['healthscore'] > threshold)
-        ].copy()
-        
-        if candidates.empty:
-            candidates = self.factor_health_df[
-                self.factor_health_df['healthscore'] > threshold
-            ].copy()
-        
-        if candidates.empty:
-            return pd.DataFrame(columns=['factor', 'weight'])
-
-        ic_mean = self.factor_ic_df.set_index('factor').loc[candidates['factor']]['ic']
-        
-        weights = ic_mean.abs()
-        if weights.sum() == 0:
-            candidates['weight'] = 1.0 / len(candidates)
+    def select_factors(self, regime="bull", top_n=15):
+        merged = self.health.copy()
+        if not self.ic.empty and "factor" in self.ic.columns and "factor" in merged.columns:
+            merged = merged.merge(self.ic, on="factor", how="left")
+        ic_col = "ic" if "ic" in merged.columns else None
+        if ic_col and "healthscore" in merged.columns:
+            merged["composite"] = merged["healthscore"] * 0.6 + (merged[ic_col].fillna(0).abs() * 100) * 0.4
+        elif "healthscore" in merged.columns:
+            merged["composite"] = merged["healthscore"]
         else:
-            candidates['weight'] = weights / weights.sum()
-        
-        return candidates[['factor', 'weight']]
+            return pd.DataFrame(columns=["factor"])
+        merged = merged.sort_values("composite", ascending=False).head(top_n)
+        return merged[["factor"]].copy()
+
+    def get_rotation_signal(self, df, regime):
+        return {}

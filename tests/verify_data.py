@@ -1,0 +1,10 @@
+import pandas as pd, sys
+sys.stdout.reconfigure(encoding='utf-8')
+df = pd.read_parquet(r"d:\claude\yinziwajue\data\raw\daily.parquet")
+print(f"raw最新日期: {df['trade_date'].max()}")
+print(f"raw行数: {len(df):,}")
+print(f"raw股票数: {df['ts_code'].nunique()}")
+df2 = pd.read_parquet(r"d:\claude\yinziwajue\data\cache\daily_full_factors.parquet")
+print(f"cache最新日期: {df2['trade_date'].max()}")
+print(f"cache列数: {len(df2.columns)}")
+print(f"cache行数: {len(df2):,}")

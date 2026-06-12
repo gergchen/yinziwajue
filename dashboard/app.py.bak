@@ -1,0 +1,52 @@
+"""app.py — A股因子交易系统 Dashboard v2 (Editorial + Bento).
+
+Uses Streamlit multi-page navigation for reliable page switching.
+
+Usage:
+    streamlit run dashboard/app.py --server.port 8501
+"""
+import streamlit as st
+import sys
+from pathlib import Path
+from datetime import datetime
+
+PROJECT_ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+# ── Page Config ────────────────────────────────────────────────
+st.set_page_config(
+    page_title="A股因子交易系统",
+    page_icon=" ",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# ── Inject Global CSS ──────────────────────────────────────────
+from dashboard.theme import inject_css
+inject_css()
+
+# ── Navigation ─────────────────────────────────────────────────
+APP_DIR = Path(__file__).parent
+
+# Define pages for st.navigation
+pages = {
+    "首页": [
+        st.Page(str(APP_DIR / "pages" / "1_  _首页总览.py"), title="  首页总览", default=True),
+    ],
+    "分析": [
+        st.Page(str(APP_DIR / "pages" / "2_  _实时监控.py"), title="  实时监控"),
+        st.Page(str(APP_DIR / "pages" / "3_  _因子研究.py"), title="  因子研究"),
+    ],
+    "交易": [
+        st.Page(str(APP_DIR / "pages" / "4_  _信号与交易.py"), title="  信号与交易"),
+        st.Page(str(APP_DIR / "pages" / "5_  _回测报告.py"), title="  回测报告"),
+    ],
+    "风控": [
+        st.Page(str(APP_DIR / "pages" / "6_  _风险监控.py"), title="  风险监控"),
+        st.Page(str(APP_DIR / "pages" / "7_  _系统运维.py"), title="  系统运维"),
+    ],
+}
+
+# Run navigation
+pg = st.navigation(pages, position="sidebar", expanded=True)
+pg.run()

@@ -80,9 +80,13 @@ def cmd_scan(args):
 
 
 def cmd_strategy(args):
-    """生成每日策略"""
-    strategy = strategy_gen.generate_daily_strategy()
-    print(strategy_gen.format_strategy(strategy))
+    """生成每日策略 (选股 + 仓位调节器)"""
+    import subprocess
+    result = subprocess.run(
+        [r'C:\Python314\python.exe', '-u', r'D:\claude\yinziwajue\run_daily_strategy.py'],
+        capture_output=False, text=True
+    )
+    return result.returncode
 
 
 def cmd_check(args):

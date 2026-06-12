@@ -31,6 +31,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 ASTOCK_API = "http://localhost:8005"
 
+import open_check
 from config import (
     STOP_LOSS, TAKE_PROFIT, TAKE_PROFIT_SELL,
     T_THRESHOLD, T_SHARES,
@@ -567,7 +568,8 @@ def mode_local_with_factors(account):
         rule = REGIME_RULES.get(regime, REGIME_RULES["sideways"])
 
         if rule["position"] == 0:
-            print(f"  Regime: {rule["cn"]} -> CLEAR ALL")
+            regime_cn = rule['cn']
+            print(f"  Regime: {regime_cn} -> CLEAR ALL")
             for code, pos in list(account["positions"].items()):
                 rt = get_realtime(code)
                 if rt and rt["price"] > 0:
@@ -591,10 +593,19 @@ def mode_local_with_factors(account):
         latest["score"] = composite.values
         ranked = latest.dropna(subset=["score"]).sort_values("score", ascending=False)
 
-        # Top 10 with realtime prices
+        # 买入过滤: 只选排名前20% + 正综合分
+        n_total = len(ranked)
+        rank_cutoff = max(20, int(n_total * 0.2))
+        ranked_filtered = ranked.iloc[:rank_cutoff]
+        ranked_filtered = ranked_filtered[ranked_filtered["score"] > 0]
+        if ranked_filtered.empty:
+            ranked_filtered = ranked.iloc[:rank_cutoff]
+
+        # Top N with realtime prices (不超过MAX_POSITIONS)
         target = []
-        for _, row in ranked.head(50).iterrows():
-            if len(target) >= 10:
+        max_target = min(10, MAX_POSITIONS * 2)
+        for _, row in ranked_filtered.head(50).iterrows():
+            if len(target) >= max_target:
                 break
             code = str(row["ts_code"]).split(".")[0]
             rt = get_realtime(code)
@@ -604,8 +615,10 @@ def mode_local_with_factors(account):
                 continue
             target.append({"code": code, "name": rt["name"], "price": rt["price"], "score": round(float(row["score"]), 4)})
 
-        print(f"  Regime: {rule["cn"]}, Position: {rule["position"]*100:.0f}%")
-        print(f"  Target: {[s["code"] for s in target]}")
+        regime_cn = rule['cn']
+        print(f"  Regime: {regime_cn}, Position: {rule['position']*100:.0f}%")
+        target_codes = [s['code'] for s in target]
+        print(f"  Target: {target_codes}")
 
         # [3/3] Rebalancing
         print("\n[3/3] Rebalancing ...")
@@ -654,9 +667,38 @@ def mode_local_with_factors(account):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["local", "t", "check"], default="check")
+    parser.add_argument("--auction", action="store_true", help="run auction signal check before mode")
     args = parser.parse_args()
 
     account = load_account()
+
+    # Optionally run auction continuity check
+    auction_results = []
+    if args.auction:
+        print(f"\n{'='*60}")
+        print(f"  集合竞价延续性检查  |  {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+        print(f"{'='*60}")
+        try:
+            cache = PARQUET_FILE
+            if os.path.exists(cache):
+                df_auction = pd.read_parquet(cache).replace([np.inf, -np.inf], np.nan)
+            else:
+                from data.loader import load_data
+                df_auction = load_data(use_cache=True).replace([np.inf, -np.inf], np.nan)
+            auction_results = check_auction_signals(account, df_auction)
+            for r in auction_results:
+                act = r.get("action", "NONE")
+                tag = r.get("tag", "?")
+                score = r.get("score", 50)
+                if act == "REDUCE_20pct":
+                    print(f"  [SELL] {r['code']}: {tag} score={score} -> 开盘减仓20%")
+                elif tag == "GOOD":
+                    print(f"  [OK]   {r['code']}: {tag} score={score} -> 持有观察")
+                else:
+                    print(f"  [--]   {r['code']}: {tag} score={score}")
+            save_account(account)
+        except Exception as e:
+            print(f"  [auction check error] {e}")
 
     if args.mode == "check":
         mode_check_with_factors(account)
@@ -664,6 +706,33 @@ def main():
         mode_local_with_factors(account)
     elif args.mode == "t":
         mode_t(account)
+
+
+def check_auction_signals(account, df):
+    """Use open_check.py ContinuityChecker to adjust positions at market open."""
+    from open_check import ContinuityChecker
+    checker = ContinuityChecker(df)
+    results = []
+    for code in list(account.get("positions", {}).keys()):
+        r = checker.check(code)
+        score = r.get("continuity_score", 50)
+        tag = r.get("tag", "HOLD")
+        results.append({"code": code, "score": score, "tag": tag})
+        if tag == "SELL" and score < 30:
+            # Reduce position by 20%
+            pos = account["positions"].get(code)
+            if pos:
+                sell_shares = max(100, int(pos["shares"] * 0.2 / 100) * 100)
+                if sell_shares > 0 and sell_shares <= pos["shares"]:
+                    account["cash"] += sell_shares * pos["avg_price"]
+                    pos["shares"] -= sell_shares
+                    if pos["shares"] <= 0:
+                        del account["positions"][code]
+                    results[-1]["action"] = "REDUCE_20pct"
+        elif tag == "GOOD":
+            results[-1]["action"] = "HOLD_OR_ADD"
+    return results
+
 
 if __name__ == "__main__":
     main()

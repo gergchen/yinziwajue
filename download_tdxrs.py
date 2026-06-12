@@ -1,5 +1,5 @@
 """
-download_tdxrs.py - 使用 tdxrs 下载 A 股真实行情数据
+download_tdxrs.py - 下载 A 股行情数据 (pytdx, 前复权)
 ============================================================
 """
 import os
@@ -30,22 +30,34 @@ STOCKS = [
 
 
 def download_all():
-    import tdxrs
+    from pytdx.hq import TdxHq_API
+    import socket
+    socket.setdefaulttimeout(10)
 
-    print(f"Downloading {len(STOCKS)} stocks via tdxrs ...")
-    client = tdxrs.TdxHqClient()
-    client.connect_to_any()
+    print(f"Downloading {len(STOCKS)} stocks via pytdx (forward-adjusted) ...")
+    api = TdxHq_API()
+    from config import TDX_SERVERS
+    connected = False
+    for host, port in TDX_SERVERS:
+        try:
+            if api.connect(host, port):
+                connected = True
+                break
+        except Exception:
+            continue
+    if not connected:
+        print("Cannot connect to TDX server")
+        return
 
     all_dfs = []
 
     for code, market in STOCKS:
         try:
-            df = client.get_security_bars_dataframe(
-                category=9, market=market, code=code, start=0, count=800
-            )
-            if df is None or df.empty:
+            bars = api.get_security_bars(9, market, code, 0, 800)
+            if not bars:
                 continue
 
+            df = pd.DataFrame(bars)
             df["ts_code"] = f"{code}.{'SZ' if market == 0 else 'SH'}"
             df["trade_date"] = pd.to_datetime(df["datetime"])
             df = df[["ts_code", "trade_date", "open", "high", "low", "close", "vol", "amount"]]
@@ -55,7 +67,7 @@ def download_all():
         except Exception as e:
             print(f"  [ERR] {code}: {e}")
 
-    client.disconnect()
+    api.disconnect()
 
     if not all_dfs:
         print("No data!")

@@ -96,17 +96,6 @@ class ReturnSkew20(Factor):
 
 
 @register_factor
-class PriceReversal5(Factor):
-    name = "price_reversal_5"
-    description = "5日短期反转因子 (负的5日收益)"
-
-    def compute(self, df: pd.DataFrame) -> pd.Series:
-        # 短期反转：过去 5 日涨幅越大则因子值越低
-        ret5 = df.groupby("ts_code")["close"].transform(lambda s: s.pct_change(5))
-        return -ret5
-
-
-@register_factor
 class VolumeTrend(Factor):
     name = "volume_trend"
     description = "量能趋势 (vol MA5 / vol MA20)"

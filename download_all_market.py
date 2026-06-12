@@ -1,20 +1,40 @@
 """
-download_all_market.py - 全市场 A 股下载
+download_all_market.py - 全市场 A 股下载 (pytdx, 前复权)
 ============================================================
+使用 pytdx 下载历史数据，确保与实时行情（pytdx）复权方式一致。
+所有价格均为前复权价格。
 """
-import os, sys, time, pandas as pd
+import os, sys, time
+import pandas as pd
+from pytdx.hq import TdxHq_API
+import socket
+
+socket.setdefaulttimeout(10)
+
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
-from config import DATA_DIR
+from config import DATA_DIR, TDX_SERVERS
 
 
-def get_stock_list(client, market):
+def connect_tdx():
+    """Connect to a working TDX server"""
+    api = TdxHq_API()
+    for host, port in TDX_SERVERS:
+        try:
+            if api.connect(host, port):
+                return api
+        except Exception:
+            continue
+    raise ConnectionError("Cannot connect to any TDX server")
+
+
+def get_stock_list(api, market):
     """获取指定市场的 A 股列表"""
     stocks = []
     start = 0
     while True:
-        batch = client.get_security_list(market=market, start=start)
+        batch = api.get_security_list(market=market, start=start)
         if not batch:
             break
         for s in batch:
@@ -31,60 +51,59 @@ def get_stock_list(client, market):
     return stocks
 
 
-def main():
-    import tdxrs
-    print("Connecting to TDX ...")
-    client = tdxrs.TdxHqClient()
-    client.connect_to_any()
-
-    # Get stock lists
-    sz_stocks = get_stock_list(client, 0)
-    sh_stocks = get_stock_list(client, 1)
-    print(f"  SZ: {len(sz_stocks)} stocks, SH: {len(sh_stocks)} stocks")
-    print(f"  Total: {len(sz_stocks) + len(sh_stocks)} stocks")
-
+def download_market(api, stocks, market):
+    """Download historical bars for a list of stocks"""
     all_dfs = []
     success = 0
     failed = 0
+
+    for i, code in enumerate(stocks):
+        try:
+            bars = api.get_security_bars(9, market, code, 0, 800)
+            if bars and len(bars) > 100:
+                df = pd.DataFrame(bars)
+                suffix = "SZ" if market == 0 else "SH"
+                df["ts_code"] = f"{code}.{suffix}"
+                df["trade_date"] = pd.to_datetime(df["datetime"])
+                df = df[["ts_code", "trade_date", "open", "high", "low", "close", "vol", "amount"]]
+                df = df.sort_values("trade_date").drop_duplicates("trade_date").reset_index(drop=True)
+                all_dfs.append(df)
+                success += 1
+            else:
+                failed += 1
+        except Exception:
+            failed += 1
+
+        if (i + 1) % 500 == 0:
+            print(f"  [{i+1}/{len(stocks)}] OK={success} FAIL={failed}")
+
+    return all_dfs, success, failed
+
+
+def main():
+    print("Connecting to TDX (pytdx, 前复权) ...")
+    api = connect_tdx()
+
+    sz_stocks = get_stock_list(api, 0)
+    sh_stocks = get_stock_list(api, 1)
+    total = len(sz_stocks) + len(sh_stocks)
+    print(f"  SZ: {len(sz_stocks)} stocks, SH: {len(sh_stocks)} stocks")
+    print(f"  Total: {total} stocks")
+
+    all_dfs = []
     start_time = time.time()
 
-    # Download SZ
     print(f"\nDownloading SZ ({len(sz_stocks)} stocks) ...")
-    for i, code in enumerate(sz_stocks):
-        try:
-            df = client.get_security_bars_dataframe(category=9, market=0, code=code, start=0, count=800)
-            if df is not None and len(df) > 100:
-                df["ts_code"] = f"{code}.SZ"
-                df["trade_date"] = pd.to_datetime(df["datetime"])
-                df = df[["ts_code", "trade_date", "open", "high", "low", "close", "vol", "amount"]]
-                df = df.sort_values("trade_date").drop_duplicates("trade_date").reset_index(drop=True)
-                all_dfs.append(df)
-                success += 1
-        except:
-            failed += 1
-        if (i + 1) % 200 == 0:
-            elapsed = time.time() - start_time
-            print(f"  [{i+1}/{len(sz_stocks)}] OK={success} FAIL={failed} ({elapsed:.0f}s)")
+    dfs, ok, fail = download_market(api, sz_stocks, 0)
+    all_dfs.extend(dfs)
+    print(f"  SZ done: OK={ok} FAIL={fail}")
 
-    # Download SH
     print(f"\nDownloading SH ({len(sh_stocks)} stocks) ...")
-    for i, code in enumerate(sh_stocks):
-        try:
-            df = client.get_security_bars_dataframe(category=9, market=1, code=code, start=0, count=800)
-            if df is not None and len(df) > 100:
-                df["ts_code"] = f"{code}.SH"
-                df["trade_date"] = pd.to_datetime(df["datetime"])
-                df = df[["ts_code", "trade_date", "open", "high", "low", "close", "vol", "amount"]]
-                df = df.sort_values("trade_date").drop_duplicates("trade_date").reset_index(drop=True)
-                all_dfs.append(df)
-                success += 1
-        except:
-            failed += 1
-        if (i + 1) % 200 == 0:
-            elapsed = time.time() - start_time
-            print(f"  [{i+1}/{len(sh_stocks)}] OK={success} FAIL={failed} ({elapsed:.0f}s)")
+    dfs, ok2, fail2 = download_market(api, sh_stocks, 1)
+    all_dfs.extend(dfs)
+    print(f"  SH done: OK={ok2} FAIL={fail2}")
 
-    client.disconnect()
+    api.disconnect()
 
     if not all_dfs:
         print("No data!")
@@ -99,12 +118,18 @@ def main():
     result.to_parquet(output_path, index=False)
 
     elapsed = time.time() - start_time
-    print(f"\n{'='*60}")
-    print(f"  Done! {result['ts_code'].nunique()} stocks, {len(result):,} rows")
-    print(f"  Date: {result['trade_date'].min().date()} ~ {result['trade_date'].max().date()}")
+    n_stocks = result["ts_code"].nunique()
+    n_rows = len(result)
+    d_min = result["trade_date"].min().date()
+    d_max = result["trade_date"].max().date()
+    print(f"\n" + "="*60)
+    print(f"  Done! {n_stocks} stocks, {n_rows:,} rows")
+    print(f"  Date: {d_min} ~ {d_max}")
     print(f"  Time: {elapsed:.0f}s")
+    print(f"  Source: pytdx (forward-adjusted)")
     print(f"  Saved: {output_path}")
-    print(f"{'='*60}")
+    print("="*60)
+
 
 if __name__ == "__main__":
     main()

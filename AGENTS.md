@@ -1,6 +1,73 @@
 # 工作铁律
 
+## ⚡ 全局强制：所有对话必须调用 Superpowers
+
+**不是"涉及技术才调用"，是所有对话、所有任务、无例外。**
+
+### 首条回复声明规则（不可跳过）
+
+**每次对话的第一条回复，必须以以下格式开头声明：**
+
+```
+Using [skill-name] to [purpose].
+```
+
+示例：
+- `Using brainstorming to clarify news-factor requirements.`
+- `Using systematic-debugging to investigate monitor crash.`
+- `Using verification-before-completion to validate today's changes.`
+- `Using writing-plans to plan the new feature.`
+- `No specific skill applies; proceeding with direct execution.`（仅当确实无 skill 适用时）
+
+**没有声明 = 没有调用 = 违规。**
+
+### 执行流程
+
+收到任何消息后，第一步永远是：
+1. 判断哪个 Superpowers skill 适用（哪怕只有 1% 可能）
+2. 调用该 skill
+3. **在首条回复中声明已调用的 skill 名称和目的**
+4. 按 skill 流程走
+
+对话过程中持续与用户同步进展，不闷头做事。改完必须跑验证才声称完成。出错走四阶段根因分析，不猜不试。
+
 基于 Superpowers 方法论，按任务复杂度调节执行力度。
+
+## Superpowers 技能映射（强制调用）
+
+每次对话/任务开始，必须根据场景调用对应 Superpowers Skill：
+
+| 场景 | 强制调用的Skill | 触发条件 |
+|------|----------------|---------|
+| 开始任何工作 | using-superpowers | 每次新对话的首个任务 |
+| 新功能/创意/组件设计 | brainstorming | 任何创建、构建、修改行为的工作 |
+| 多步任务/复杂需求 | writing-plans | 需要拆分步骤的spec或需求 |
+| 写代码/修bug | test-driven-development | 实现任何功能或修复之前 |
+| 遇到bug/测试失败 | systematic-debugging | 任何bug、test failure、异常行为 |
+| 声称工作完成 | verification-before-completion | 声称完成/修复/通过之前 |
+| 需要review | requesting-code-review | 完成任务、实现功能、合并前 |
+| 接收review反馈 | receiving-code-review | 收到code review时 |
+| 多任务并行 | dispatching-parallel-agents | 2+独立任务可并行时 |
+| 执行已有计划 | executing-plans | 有实现计划需要执行时 |
+| 分支开发完成 | finishing-a-development-branch | 实现完成、测试通过后 |
+| 需要隔离工作区 | using-git-worktrees | 开始需要隔离的feature时 |
+
+**铁律：不调用对应Skill就开始工作 = 违规。**
+
+
+## 反数据幻觉铁律
+
+绝对禁止编造以下任何数据，必须从 API/缓存获取：
+
+| 类型 | 正确做法 | 禁止做法 |
+|------|---------|---------|
+| 股票名称 | 调用 stock_name_resolver.get_stock_name() | 根据代码猜名称 |
+| 股票价格 | 从 tdxrs/腾讯接口获取 | 估计/编造价格 |
+| IC/Sharpe等指标 | 从回测输出中读取 | 声称"大约是X" |
+| 因子排名 | 运行 run_full_ranking.py | 根据"印象"排序 |
+| 持仓信息 | 读取 data/portfolio_holdings.csv | 声称用户持有X |
+
+如果查不到 -> 输出"未知/未获取"，绝不编造。
 
 ## 核心原则（所有任务）
 
@@ -88,6 +155,37 @@ Brainstorming → 设计确认 → Plan → TDD → 子代理执行 → 审查 �
 
 3 次修复失败 = 架构问题，停下来讨论。
 
+## 证据网关（硬门槛）
+
+**声称 = 贴输出。没有同时贴出运行时输出的声称，一律视为脑补，自动作废。**
+
+以下动词触发证据义务，必须先提供运行时终端输出，不得跳过：
+
+| 动词 | 必须提供的证据 |
+|------|---------------|
+| "已修复" / "已解决" | bug 复现失败的终端输出 |
+| "已验证" / "已确认" | 验证命令的完整输出 |
+| "测试通过" | pytest 的 PASSED/FAILED 行 |
+| "启动成功" | 进程列表或端口检查输出 |
+| "文件已修改" | git diff 或文件内容对比 |
+| "任务已配置" | schtasks /query 的输出 |
+| "价格是X" | API 返回的原始数据 |
+| "不会崩溃" | 等待一个完整周期后的进程存活检查 |
+
+**铁律：**
+1. **静态推理 ≠ 验证** — 从代码逻辑推断"应该没问题" = 脑补
+2. **改了但不跑 ≠ 修复** — 语法正确 + 没重启/没执行 = 脑补
+3. **之前跑过 ≠ 现在能跑** — 必须在本次声称时重新跑，不复用历史结果
+4. **部分验证 ≠ 完整验证** — 跑了 A 没跑 B，不能声称 A+B 都通过
+
+### 证据网关检查清单（声称完成前逐条确认）
+
+- [ ] 每条声称都附带了本次运行的终端输出？
+- [ ] 输出中包含了 exit code / PASSED-FAILED / 具体数字？
+- [ ] 没有使用 "应该"、"可能"、"从逻辑上看" 等脑补词汇？
+- [ ] 对于"不会崩溃"类声称，是否等待了足够长时间确认？
+- [ ] 对于"已修复"类声称，是否验证了修复前的症状不再出现？
+
 ## 反合理化速查
 
 | 借口 | 现实 |
@@ -103,3 +201,4 @@ Brainstorming → 设计确认 → Plan → TDD → 子代理执行 → 审查 �
 ## 沟通语言
 
 默认使用中文交流。
+

@@ -33,6 +33,8 @@ _FACTOR_MODULES = [
     # V8 新增因子: 卖出信号 + 做T信号
     "factors.sell_signals",
     "factors.t_signals",
+    # V9 新增因子: 洗盘检测
+    "factors.washout",
 ]
 
 # 保证只导入一次
@@ -102,7 +104,7 @@ def factor_summary() -> str:
         "turnover_rate", "volume_ratio", "amount_change",
         "ma_gap_20_60", "price_above_ma60", "trend_strength",
         "efficiency_ratio", "up_efficiency", "down_efficiency",
-        "high_low_ratio", "price_reversal_5", "return_skew_20",
+        "high_low_ratio", "return_skew_20",
         "volume_trend", "ma_gap_5_20",
     ]
 

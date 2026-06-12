@@ -1,0 +1,61 @@
+{"time": "2026-06-05 14:33", "action": "BUY", "code": "605358", "name": "605358", "qty": 500, "price": 67.73, "cost": 33865.0}
+{"time": "2026-06-05 14:33", "action": "BUY", "code": "600367", "name": "XD红星发", "qty": 600, "price": 50.57, "cost": 30342.0}
+{"time": "2026-06-05 14:33", "action": "BUY", "code": "688146", "name": "中船特气", "qty": 100, "price": 231.59, "cost": 23159.0}
+{"time": "2026-06-05 14:33", "action": "BUY", "code": "300907", "name": "300907", "qty": 600, "price": 52.11, "cost": 31266.0}
+{"time": "2026-06-05 14:33", "action": "BUY", "code": "000725", "name": "000725", "qty": 5000, "price": 6.7, "cost": 33500.0}
+{"time": "2026-06-05 14:40", "action": "BUY", "code": "300319", "name": "麦捷科技", "qty": 1500, "price": 22.64, "cost": 33960.0, "score": 20.74, "reason": "评分最高, 磁性元器件龙头"}
+{"time": "2026-06-05 14:40", "action": "BUY", "code": "301303", "name": "真兰仪表", "qty": 1900, "price": 17.5, "cost": 33250.0, "score": 15.24, "reason": "评分第二, 智能仪表"}
+{"time": "2026-06-05 14:40", "action": "BUY", "code": "300162", "name": "300162", "qty": 3200, "price": 10.52, "cost": 33664.0, "score": 11.79, "reason": "低价高评分, 性价比好"}
+{"time": "2026-06-05 14:40", "action": "BUY", "code": "603989", "name": "603989", "qty": 900, "price": 36.76, "cost": 33084.0, "score": 10.84, "reason": "沪主板, 分散板块"}
+{"time": "2026-06-05 14:40", "action": "BUY", "code": "603005", "name": "603005", "qty": 700, "price": 47.3, "cost": 33110.0, "score": 10.65, "reason": "沪主板, 晶圆制造"}
+{"time": "2026-06-05 15:20", "action": "SELL", "code": "300319", "name": "麦捷科技", "qty": 1500, "price": 22.64, "proceeds": 33960.0, "reason": "不在信号中"}
+{"time": "2026-06-05 15:20", "action": "SELL", "code": "301303", "name": "真兰仪表", "qty": 1900, "price": 17.5, "proceeds": 33250.0, "reason": "不在信号中"}
+{"time": "2026-06-05 15:20", "action": "SELL", "code": "300162", "name": "300162", "qty": 3200, "price": 10.52, "proceeds": 33664.0, "reason": "不在信号中"}
+{"time": "2026-06-05 15:20", "action": "SELL", "code": "603989", "name": "603989", "qty": 900, "price": 36.76, "proceeds": 33084.0, "reason": "不在信号中"}
+{"time": "2026-06-05 15:20", "action": "SELL", "code": "603005", "name": "603005", "qty": 700, "price": 47.3, "proceeds": 33110.0, "reason": "不在信号中"}
+{"time": "2026-06-05 15:20", "action": "BUY", "code": "605358", "name": "605358", "qty": 500, "price": 67.73, "cost": 33865.0}
+{"time": "2026-06-05 15:20", "action": "BUY", "code": "600367", "name": "XD红星发", "qty": 600, "price": 50.57, "cost": 30342.0}
+{"time": "2026-06-05 15:20", "action": "BUY", "code": "688146", "name": "中船特气", "qty": 100, "price": 231.59, "cost": 23159.0}
+{"time": "2026-06-05 15:20", "action": "BUY", "code": "300907", "name": "300907", "qty": 600, "price": 52.11, "cost": 31266.0}
+{"time": "2026-06-05 15:20", "action": "BUY", "code": "000725", "name": "000725", "qty": 5000, "price": 6.7, "cost": 33500.0}
+{"time": "2026-06-08 11:00", "action": "BUY", "code": "300831", "name": "300831", "qty": 1600, "price": 20.92, "cost": 33472.0, "score": 36.04, "reason": "评分最高(36.0), 液冷散热龙头"}
+{"time": "2026-06-08 11:00", "action": "BUY", "code": "000608", "name": "阳光股份", "qty": 5600, "price": 6.0, "cost": 33600.0, "score": 8.68, "reason": "低价高评分, 阳光股份/地产转型"}
+{"time": "2026-06-08 11:00", "action": "BUY", "code": "301528", "name": "301528", "qty": 300, "price": 92.15, "cost": 27645.0, "score": 8.41, "reason": "评分第三, 创业板"}
+{"time": "2026-06-08 11:00", "action": "BUY", "code": "603823", "name": "603823", "qty": 1000, "price": 32.17, "cost": 32170.0, "score": 8.25, "reason": "评分第四, 沪主板分散"}
+{"time": "2026-06-08 11:00", "action": "BUY", "code": "603078", "name": "603078", "qty": 700, "price": 44.58, "cost": 31206.0, "score": 8.2, "reason": "评分第五, 沪主板分散"}
+{"time": "2026-06-09 12:17", "action": "SELL", "code": "300831", "name": "300831", "qty": 1600, "price": 17.17, "proceeds": 27472.000000000004, "pnl": -6000.0, "pnl_pct": -17.925430210325047, "reason": "止损 -17.93%"}
+{"time": "2026-06-09 12:17", "action": "SELL", "code": "301528", "name": "301528", "qty": 300, "price": 85.59, "proceeds": 25677.0, "pnl": -1968.0000000000007, "pnl_pct": -7.118827997829627, "reason": "止损 -7.12%"}
+{"time": "2026-06-09 15:36", "action": "SELL", "code": "000608", "name": "阳光股份", "qty": 5600, "price": 6.0, "proceeds": 33600.0, "reason": "不在信号中"}
+{"time": "2026-06-09 15:36", "action": "SELL", "code": "603823", "name": "603823", "qty": 1000, "price": 32.17, "proceeds": 32170.0, "reason": "不在信号中"}
+{"time": "2026-06-09 15:36", "action": "SELL", "code": "603078", "name": "603078", "qty": 700, "price": 44.58, "proceeds": 31206.0, "reason": "不在信号中"}
+{"time": "2026-06-09 15:36", "action": "BUY", "code": "002329", "name": "002329", "qty": 4800, "price": 3.36, "cost": 16128.0}
+{"time": "2026-06-09 15:36", "action": "BUY", "code": "688488", "name": "688488", "qty": 1200, "price": 12.5, "cost": 15000.0}
+{"time": "2026-06-09 15:36", "action": "BUY", "code": "301535", "name": "301535", "qty": 1000, "price": 14.82, "cost": 14820.0}
+{"time": "2026-06-09 15:36", "action": "BUY", "code": "688302", "name": "688302", "qty": 400, "price": 34.88, "cost": 13952.000000000002}
+{"time": "2026-06-09 15:36", "action": "BUY", "code": "688161", "name": "688161", "qty": 700, "price": 23.0, "cost": 16100.0}
+{"time": "2026-06-10 11:45", "action": "SELL", "code": "688488", "name": "艾迪药业", "qty": 1200, "price": 12.61, "proceeds": 15132.0, "reason": "不在信号中"}
+{"time": "2026-06-10 11:45", "action": "SELL", "code": "301535", "name": "浙江华远", "qty": 1000, "price": 14.63, "proceeds": 14630.0, "reason": "不在信号中"}
+{"time": "2026-06-10 11:45", "action": "SELL", "code": "688302", "name": "海创药业-U", "qty": 400, "price": 33.89, "proceeds": 13556.0, "reason": "不在信号中"}
+{"time": "2026-06-10 11:45", "action": "BUY", "code": "002329", "name": "皇氏集团", "qty": 7500, "price": 3.36, "cost": 25200.0}
+{"time": "2026-06-10 11:45", "action": "BUY", "code": "001221", "name": "悍高集团", "qty": 500, "price": 42.95, "cost": 21475.0}
+{"time": "2026-06-10 11:45", "action": "BUY", "code": "300404", "name": "博济医药", "qty": 2900, "price": 8.53, "cost": 24736.999999999996}
+{"time": "2026-06-10 11:45", "action": "BUY", "code": "000876", "name": "新 希 望", "qty": 3600, "price": 6.92, "cost": 24912.0}
+{"time": "2026-06-10 14:50", "action": "BUY", "code": "002329", "name": "皇氏集团", "qty": 14900, "price": 3.36, "cost": 50064.0}
+{"time": "2026-06-11 11:45", "action": "SELL", "code": "001221", "name": "悍高集团", "qty": 500, "price": 42.1, "proceeds": 21050.0, "reason": "不在信号中"}
+{"time": "2026-06-11 11:45", "action": "SELL", "code": "300404", "name": "博济医药", "qty": 2900, "price": 8.18, "proceeds": 23722.0, "reason": "不在信号中"}
+{"time": "2026-06-11 11:45", "action": "SELL", "code": "000876", "name": "新 希 望", "qty": 3600, "price": 6.62, "proceeds": 23832.0, "reason": "不在信号中"}
+{"time": "2026-06-11 11:45", "action": "BUY", "code": "002329", "name": "皇氏集团", "qty": 6700, "price": 3.14, "cost": 21038.0}
+{"time": "2026-06-11 11:45", "action": "BUY", "code": "600624", "name": "ST复华", "qty": 5600, "price": 3.77, "cost": 21112.0}
+{"time": "2026-06-11 11:45", "action": "BUY", "code": "688161", "name": "威高骨科", "qty": 900, "price": 22.21, "cost": 19989.0}
+{"time": "2026-06-11 11:45", "action": "BUY", "code": "000820", "name": "*ST节能", "qty": 6900, "price": 3.05, "cost": 21045.0}
+{"time": "2026-06-11 11:45", "action": "BUY", "code": "688085", "name": "688085", "qty": 1700, "price": 12.39, "cost": 21063.0}
+{"time": "2026-06-12 11:45", "action": "SELL", "code": "600624", "name": "ST复华", "qty": 5600, "price": 4.05, "proceeds": 22680.0, "reason": "不在信号中"}
+{"time": "2026-06-12 11:45", "action": "SELL", "code": "688161", "name": "威高骨科", "qty": 900, "price": 22.31, "proceeds": 20079.0, "reason": "不在信号中"}
+{"time": "2026-06-12 11:45", "action": "SELL", "code": "000820", "name": "*ST节能", "qty": 6900, "price": 3.17, "proceeds": 21873.0, "reason": "不在信号中"}
+{"time": "2026-06-12 11:45", "action": "SELL", "code": "688085", "name": "688085", "qty": 1700, "price": 12.45, "proceeds": 21165.0, "reason": "不在信号中"}
+{"time": "2026-06-12 11:45", "action": "BUY", "code": "301535", "name": "浙江华远", "qty": 1600, "price": 14.35, "cost": 22960.0}
+{"time": "2026-06-12 11:45", "action": "BUY", "code": "603085", "name": "603085", "qty": 2000, "price": 11.42, "cost": 22840.0}
+{"time": "2026-06-12 11:45", "action": "BUY", "code": "000876", "name": "新 希 望", "qty": 3400, "price": 6.87, "cost": 23358.0}
+{"time": "2026-06-12 11:45", "action": "BUY", "code": "300368", "name": "300368", "qty": 2700, "price": 8.59, "cost": 23193.0}
+{"time": "2026-06-12 14:50", "action": "SELL", "code": "000876", "name": "新 希 望", "qty": 3400, "price": 6.52, "proceeds": 22168.0, "reason": "止损 -5.1%"}
+{"time": "2026-06-12 14:50", "action": "BUY", "code": "000876", "name": "新 希 望", "qty": 6400, "price": 6.87, "cost": 43968.0}

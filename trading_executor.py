@@ -14,6 +14,9 @@ from config import (
     T_THRESHOLD, T_SHARES,
     ACCOUNT_FILE, get_name
 )
+COOLDOWN_FILE = Path(__file__).parent / "data" / "stop_loss_cooldown.json"
+COOLDOWN_DAYS = 5
+MIN_HOLD_DAYS = 2       # 最小持仓天数(止损除外)
 from data_pipeline import pipeline
 
 
@@ -54,12 +57,21 @@ class TradingExecutor:
             shares: 买入股数 (None=自动计算)
             reason: 买入原因
         """
-        # Check T+1
-        if code in self.account['positions']:
-            pos = self.account['positions'][code]
-            if pos.get('can_sell_date') == datetime.now().strftime('%Y-%m-%d'):
-                print(f"[T+1] Cannot buy {code} today, wait until {pos['can_sell_date']}")
-                return False
+        # 冷却期检查: 止损后N天内不重新买入
+        if COOLDOWN_FILE.exists():
+            try:
+                with open(COOLDOWN_FILE, encoding="utf-8") as f:
+                    cooldown = json.load(f)
+                if code in cooldown:
+                    stop_date = datetime.strptime(cooldown[code]["date"], "%Y-%m-%d")
+                    days_since = (datetime.now() - stop_date).days
+                    if days_since < COOLDOWN_DAYS:
+                        print(f"[COOLDOWN] {code} was stopped out {days_since}d ago, wait {COOLDOWN_DAYS - days_since}d more")
+                        return False
+            except Exception:
+                pass
+
+        # T+1: 允许当天加仓, 卖出T+1由sell()保证
         
         # Auto calculate shares
         if shares is None:
@@ -130,11 +142,21 @@ class TradingExecutor:
         
         pos = self.account['positions'][code]
         
-        # Check T+1
+        # T+1 检查: 今天买的股票不能卖
         today = datetime.now().strftime('%Y-%m-%d')
-        if pos.get('can_sell_date', today) > today:
-            print(f"[T+1] Cannot sell {code} today, wait until {pos['can_sell_date']}")
+        buy_date = pos.get('buy_date', '')
+        if buy_date == today:
+            print(f"[T+1] Cannot sell {code} today (bought {buy_date}), must wait until tomorrow")
             return False
+
+        # 最小持仓期: 持仓不满MIN_HOLD_DAYS天不允许卖出(止损除外)
+        is_stop_loss = "stop" in reason.lower() or "\u6b62\u635f" in reason
+        if not is_stop_loss and buy_date:
+            bd = datetime.strptime(buy_date, "%Y-%m-%d")
+            hold_days = (datetime.now() - bd).days
+            if hold_days < MIN_HOLD_DAYS:
+                print(f"[HOLD] {code} held only {hold_days}d (min={MIN_HOLD_DAYS}), skip: {reason}")
+                return False
         
         if shares is None:
             shares = pos['shares']

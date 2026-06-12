@@ -37,6 +37,57 @@ for n,(d,w) in cfg.items():
         s += np.nan_to_num(z)*w
 df["composite"]=s
 
+# 2b. 宏观因子概览
+print("  [2b] Macro commodity factors...")
+macro_cols = [col for col in df.columns if col.startswith(('wti_','natgas_','gold_','silver_','copper_','bdi_','cn_','eia_'))]
+if macro_cols:
+    latest_day = df[df["trade_date"]==df["trade_date"].max()]
+    macro_vals = latest_day[macro_cols].iloc[0]
+    print("  Macro signals (latest day):")
+    for col in sorted(macro_cols):
+        val = macro_vals[col]
+        if pd.notna(val):
+            print(f"    {col}: {val:+.4f}")
+    # Compute macro score
+    from config import MACRO_COMMODITY_FACTORS
+    macro_score = 0
+    for factor, info in MACRO_COMMODITY_FACTORS.items():
+        if factor in latest_day.columns:
+            val = latest_day[factor].iloc[0]
+            if pd.notna(val):
+                direction = info.get('direction', 'long')
+                weight = info.get('weight', 1.0)
+                if direction == 'short':
+                    val = -val
+                macro_score += val * weight
+    print(f"  Macro composite score: {macro_score:+.4f}")
+    # Position sizing recommendation
+    from config import MACRO_TIMING
+    if MACRO_TIMING.get('enabled', False):
+        t = MACRO_TIMING['thresholds']
+        p = MACRO_TIMING['positions']
+        if macro_score < -0.5:
+            pos = p['defensive']
+            sig = 'BEARISH'
+        elif macro_score < 0:
+            pos = p['reduced']
+            sig = 'CAUTIOUS'
+        else:
+            pos = p['full']
+            sig = 'BULLISH'
+        print(f"  Macro signal: {sig}")
+        print(f"  Recommended position: {pos*100:.0f}%")
+        print(f"  (Config: defensive={p['defensive']*100:.0f}%, reduced={p['reduced']*100:.0f}%, full={p['full']*100:.0f}%)")
+    else:
+        if macro_score > 0.01:
+            print(f"  Macro signal: BULLISH")
+        elif macro_score < -0.01:
+            print(f"  Macro signal: BEARISH")
+        else:
+            print(f"  Macro signal: NEUTRAL")
+else:
+    print("  [WARN] No macro factors found in cache. Run rebuild_factor_cache.py first.")
+
 # 3. 获取实时价格
 print("  [3] Fetching realtime prices...")
 try:

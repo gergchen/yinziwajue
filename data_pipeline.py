@@ -12,7 +12,7 @@ import numpy as np
 from datetime import datetime, timedelta
 from pathlib import Path
 from pytdx.hq import TdxHq_API
-from config import TDX_SERVERS, CACHE_DIR, PARQUET_FILE, STOCK_NAMES
+from config import TDX_SERVERS, CACHE_DIR, PARQUET_FILE, get_name
 
 # ============================================================
 # TDX Realtime (通达信实时行情)
@@ -76,7 +76,7 @@ class TdxDataSource:
                         change = (price - last_close) / last_close * 100
                         results.append({
                             'code': code,
-                            'name': STOCK_NAMES.get(code, code),
+                            'name': get_name(code),
                             'price': price,
                             'last_close': last_close,
                             'change': round(change, 2),
