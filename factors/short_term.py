@@ -43,7 +43,7 @@ class Rev3(Factor):
     description = "3日反转 (3日累计收益取反)"
 
     def compute(self, df: pd.DataFrame) -> pd.Series:
-        ret = df.groupby("ts_code")["close"].transform(lambda s: s.pct_change(3))
+        ret = df.groupby("ts_code")["close"].pct_change(3)
         return -ret
 
 
@@ -53,7 +53,7 @@ class Rev5(Factor):
     description = "5日反转 (5日累计收益取反)"
 
     def compute(self, df: pd.DataFrame) -> pd.Series:
-        ret = df.groupby("ts_code")["close"].transform(lambda s: s.pct_change(5))
+        ret = df.groupby("ts_code")["close"].pct_change(5)
         return -ret
 
 
