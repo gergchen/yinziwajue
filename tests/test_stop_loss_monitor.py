@@ -99,5 +99,328 @@ def test_account_file_structure():
     assert isinstance(acct["positions"], dict)
 
 
+
+# ============================================================
+# NEW TEST CASES: T+1, Cooldown, Backup, Multi-position, Edge
+# ============================================================
+
+def test_t_plus_1_lock_skip_sell(tmp_path):
+    """T+1 lock: stocks bought today are skipped even if at a loss."""
+    from datetime import datetime
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 10.0, "qty": 1000, "name": "平安银行", "buy_date": today}
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    import scripts.strategy.stop_loss_monitor as mod
+    orig = mod.ACCOUNT_FILE
+    mod.ACCOUNT_FILE = acct_file
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig
+
+    assert triggers == [], "T+1: position bought today must be skipped"
+
+
+def test_t_plus_1_lock_old_position_triggers(tmp_path):
+    """T+1 lock: position bought yesterday CAN trigger stop-loss."""
+    from datetime import datetime, timedelta
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 10.0, "qty": 1000, "name": "TestStock", "buy_date": yesterday}
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    import scripts.strategy.stop_loss_monitor as mod
+    orig_acct = mod.ACCOUNT_FILE
+    orig_log = mod.LOG_FILE
+    orig_fetch = mod.fetch_realtime_prices
+    mod.ACCOUNT_FILE = acct_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    mod.fetch_realtime_prices = lambda codes: ({"000001": 8.0}, {"000001": "TestStock"})
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.LOG_FILE = orig_log
+        mod.fetch_realtime_prices = orig_fetch
+
+    # cost=10, current=8 => pnl = -20% => triggers
+    assert len(triggers) == 1
+    assert triggers[0]["pnl_pct"] == -20.0
+
+def test_cooldown_is_in_cooldown(tmp_path):
+    """Cooldown: stock is in cooldown within COOLDOWN_DAYS."""
+    from datetime import datetime
+    import scripts.strategy.stop_loss_monitor as mod
+
+    cooldown_data = {
+        "000001": {
+            "name": "平安银行",
+            "date": datetime.now().strftime("%Y-%m-%d"),
+            "pnl_pct": -6.0,
+            "reason": "stop_loss",
+        }
+    }
+    cooldown_file = tmp_path / "cooldown.json"
+    cooldown_file.write_text(json.dumps(cooldown_data), encoding="utf-8")
+
+    orig = mod.COOLDOWN_FILE
+    mod.COOLDOWN_FILE = cooldown_file
+    try:
+        assert mod.is_in_cooldown("000001") is True
+        assert mod.is_in_cooldown("000002") is False
+    finally:
+        mod.COOLDOWN_FILE = orig
+
+
+def test_cooldown_expired(tmp_path):
+    """Cooldown: stock is NOT in cooldown after COOLDOWN_DAYS."""
+    from datetime import datetime, timedelta
+    import scripts.strategy.stop_loss_monitor as mod
+
+    old_date = (datetime.now() - timedelta(days=mod.COOLDOWN_DAYS + 1)).strftime("%Y-%m-%d")
+    cooldown_data = {
+        "000001": {"name": "平安银行", "date": old_date, "pnl_pct": -6.0, "reason": "stop_loss"}
+    }
+    cooldown_file = tmp_path / "cooldown.json"
+    cooldown_file.write_text(json.dumps(cooldown_data), encoding="utf-8")
+
+    orig = mod.COOLDOWN_FILE
+    mod.COOLDOWN_FILE = cooldown_file
+    try:
+        assert mod.is_in_cooldown("000001") is False
+    finally:
+        mod.COOLDOWN_FILE = orig
+
+
+def test_check_stop_loss_skips_cooldown_position(tmp_path):
+    """check_stop_loss skips positions in cooldown."""
+    from datetime import datetime, timedelta
+    import scripts.strategy.stop_loss_monitor as mod
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    # Set up cooldown file
+    cooldown_data = {
+        "000001": {
+            "name": "平安银行",
+            "date": datetime.now().strftime("%Y-%m-%d"),
+            "pnl_pct": -6.0,
+            "reason": "stop_loss",
+        }
+    }
+    cooldown_file = tmp_path / "cooldown.json"
+    cooldown_file.write_text(json.dumps(cooldown_data), encoding="utf-8")
+
+    # Set up account: position bought yesterday (passes T+1), but in cooldown
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 10.0, "qty": 1000, "name": "平安银行", "buy_date": yesterday}
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    orig_acct = mod.ACCOUNT_FILE
+    orig_cd = mod.COOLDOWN_FILE
+    orig_log = mod.LOG_FILE
+    mod.ACCOUNT_FILE = acct_file
+    mod.COOLDOWN_FILE = cooldown_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.COOLDOWN_FILE = orig_cd
+        mod.LOG_FILE = orig_log
+
+    assert triggers == [], "Cooldown: position should be skipped"
+
+
+def test_execute_creates_backup(tmp_path):
+    """_execute_stop_loss creates a backup file in backups/."""
+    from datetime import datetime, timedelta
+    import scripts.strategy.stop_loss_monitor as mod
+    from scripts.strategy.stop_loss_monitor import _execute_stop_loss
+
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 10.0, "qty": 1000, "name": "平安银行", "buy_date": yesterday}
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    orig_acct = mod.ACCOUNT_FILE
+    orig_log = mod.LOG_FILE
+    mod.ACCOUNT_FILE = acct_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    try:
+        triggers = [{"code": "000001", "name": "平安银行", "qty": 1000,
+                     "cost": 10.0, "current": 9.0, "pnl_pct": -10.0, "reason": "止损 -10.00%"}]
+        _execute_stop_loss(acct, triggers)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.LOG_FILE = orig_log
+
+    backup_dir = tmp_path / "backups"
+    assert backup_dir.exists(), "Backup directory should be created"
+    backups = list(backup_dir.glob("paper_account_*.json"))
+    assert len(backups) >= 1, "At least one backup file should exist"
+
+
+def test_multiple_positions_independent_check(tmp_path):
+    """Multiple positions: each is independently checked for stop-loss."""
+    from datetime import datetime, timedelta
+    import scripts.strategy.stop_loss_monitor as mod
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 10.0, "qty": 1000, "name": "StockA", "buy_date": yesterday},
+            "000002": {"cost_price": 20.0, "qty": 500, "name": "StockB", "buy_date": yesterday},
+            "000003": {"cost_price": 5.0, "qty": 2000, "name": "StockC", "buy_date": yesterday},
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    orig_acct = mod.ACCOUNT_FILE
+    orig_log = mod.LOG_FILE
+    orig_fetch = mod.fetch_realtime_prices
+    mod.ACCOUNT_FILE = acct_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    mod.fetch_realtime_prices = lambda codes: ({}, {})
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.LOG_FILE = orig_log
+        mod.fetch_realtime_prices = orig_fetch
+
+    # With no price data, current=cost => pnl=0% for all => no triggers
+    assert triggers == [], "No triggers when current price equals cost"
+
+def test_multiple_positions_some_trigger(tmp_path):
+    """Multiple positions: only those at a loss trigger, others don't."""
+    from datetime import datetime, timedelta
+    import scripts.strategy.stop_loss_monitor as mod
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 10.0, "qty": 1000, "name": "StockA", "buy_date": yesterday},
+            "000002": {"cost_price": 20.0, "qty": 500, "name": "StockB", "buy_date": yesterday},
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    # Patch fetch_realtime_prices to return controlled prices
+    def mock_fetch(codes):
+        prices = {"000001": 9.0, "000002": 22.0}  # -10%, +10%
+        names = {"000001": "StockA", "000002": "StockB"}
+        return prices, names
+
+    orig_acct = mod.ACCOUNT_FILE
+    orig_log = mod.LOG_FILE
+    orig_fetch = mod.fetch_realtime_prices
+    mod.ACCOUNT_FILE = acct_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    mod.fetch_realtime_prices = mock_fetch
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.LOG_FILE = orig_log
+        mod.fetch_realtime_prices = orig_fetch
+
+    assert len(triggers) == 1
+    assert triggers[0]["code"] == "000001"
+    assert triggers[0]["pnl_pct"] == -10.0
+
+
+def test_zero_cost_position_no_division_error(tmp_path):
+    """Edge case: cost_price=0 does not cause division by zero."""
+    from datetime import datetime, timedelta
+    import scripts.strategy.stop_loss_monitor as mod
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    acct = {
+        "cash": 100000,
+        "positions": {
+            "000001": {"cost_price": 0, "qty": 1000, "name": "ZeroCost", "buy_date": yesterday}
+        },
+        "trades": [],
+    }
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    orig_acct = mod.ACCOUNT_FILE
+    orig_log = mod.LOG_FILE
+    mod.ACCOUNT_FILE = acct_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.LOG_FILE = orig_log
+
+    assert triggers == [], "Zero-cost position should be skipped (no division error)"
+
+
+def test_empty_positions_no_crash(tmp_path):
+    """Edge case: account with no positions returns empty triggers."""
+    import scripts.strategy.stop_loss_monitor as mod
+    from scripts.strategy.stop_loss_monitor import check_stop_loss
+
+    acct = {"cash": 100000, "positions": {}, "trades": []}
+    acct_file = tmp_path / "paper_account.json"
+    acct_file.write_text(json.dumps(acct, ensure_ascii=False), encoding="utf-8")
+
+    orig_acct = mod.ACCOUNT_FILE
+    orig_log = mod.LOG_FILE
+    mod.ACCOUNT_FILE = acct_file
+    mod.LOG_FILE = tmp_path / "stop_loss.log"
+    try:
+        triggers = check_stop_loss(execute=False)
+    finally:
+        mod.ACCOUNT_FILE = orig_acct
+        mod.LOG_FILE = orig_log
+
+    assert triggers == [], "Empty positions should return no triggers"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
