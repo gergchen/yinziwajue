@@ -5,6 +5,7 @@
 ============================================================
 """
 import logging
+import os
 from pathlib import Path
 from typing import Optional, List
 
@@ -14,8 +15,10 @@ from config import DATA_DIR
 
 logger = logging.getLogger(__name__)
 
-# 缓存，避免重复读取
+# 缓存，避免重复读取；通过 mtime 检测文件变化
 _cache: Optional[pd.DataFrame] = None
+_cache_mtime: float = 0.0
+_cache_path: Optional[Path] = None
 
 
 def load_data(
@@ -45,11 +48,20 @@ def load_data(
         包含列: ts_code, trade_date, open, high, low, close, vol, amount,
                 returns, next_return, log_return, vwap
     """
-    global _cache
+    global _cache, _cache_mtime, _cache_path
 
     path = path or DATA_DIR / "daily.parquet"
 
-    if _cache is not None and use_cache:
+    # 检查缓存是否有效: 同一文件 + mtime 未变
+    current_mtime = os.path.getmtime(path) if path.exists() else 0.0
+    cache_valid = (
+        _cache is not None
+        and use_cache
+        and _cache_path == path
+        and _cache_mtime == current_mtime
+    )
+
+    if cache_valid:
         df = _cache.copy()
     else:
         if not path.exists():
@@ -59,6 +71,8 @@ def load_data(
             )
         df = pd.read_parquet(path)
         _cache = df.copy() if use_cache else df
+        _cache_mtime = current_mtime
+        _cache_path = path
 
     # 过滤日期
     if start_date:

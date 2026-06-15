@@ -178,7 +178,7 @@ class QMTBroker:
 
             if order_type == "market":
                 xt_price = 0
-                xt_type = xtconstant.FIX_PRICE
+                xt_type = xtconstant.LATEST_PRICE
             else:
                 xt_price = price
                 xt_type = xtconstant.FIX_PRICE
@@ -208,9 +208,14 @@ class QMTBroker:
 
             account_obj = StockAccount(self.account, self.account_type)
 
-            xt_price = 0 if order_type == "market" else price
+            if order_type == "market":
+                xt_price = 0
+                xt_type = xtconstant.LATEST_PRICE
+            else:
+                xt_price = price
+                xt_type = xtconstant.FIX_PRICE
             order_id = self._xt_trader.order_stock(
-                account_obj, code, xtconstant.STOCK_SELL, amount, xtconstant.FIX_PRICE, xt_price
+                account_obj, code, xtconstant.STOCK_SELL, amount, xt_type, xt_price
             )
 
             logger.info("卖出下单: %s x %d @ %.2f -> order_id=%s", code, amount, price, order_id)

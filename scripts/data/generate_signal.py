@@ -14,7 +14,7 @@ from pathlib import Path
 from datetime import datetime
 import pandas as pd, numpy as np
 
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = r"D:\claude\yinziwajue"
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 from config import MAX_POSITIONS, REPORTS_DIR, SHORT_FACTORS, REGIME_RULES, REGIME_FACTOR_ADJUST, is_limit_up, is_near_limit, has_main_force_turnover
@@ -81,6 +81,59 @@ def get_category(name):
 
 _FACTOR_WEIGHTS_FILE = Path(PROJECT_ROOT) / "reports" / "dynamic_factor_weights.json"
 
+
+# ============================================================
+# 6D Orthogonal Scoring
+# ============================================================
+def _compute_6d_score(df, ic_data=None, regime_series=None):
+    """Compute 6D orthogonal dimension scores with regime-aware weights.
+
+    Args:
+        df: DataFrame with factor columns
+        ic_data: Optional IC data from scanner
+        regime_series: pd.Series mapping trade_date -> regime ("bull"/"sideways"/"bear")
+
+    Returns dict: {ts_code: score_6d} for the latest date.
+    """
+    from factors.dimensions import DIMENSIONS, compute_5d_scores, compute_5d_scores_regime
+
+    last_date = df["trade_date"].max()
+    latest = df[df["trade_date"] == last_date].copy()
+
+    if latest.empty:
+        return {}
+
+    # Z-score all factor columns by cross-section
+    factor_cols = []
+    for dim in DIMENSIONS.values():
+        factor_cols.extend(dim["factors"])
+    factor_cols = list(set(factor_cols))
+
+    for col in factor_cols:
+        if col in latest.columns:
+            s = latest[col]
+            if s.std() > 0:
+                latest[col] = (s - s.mean()) / s.std()
+
+    # Use regime-aware scoring
+    if regime_series is not None:
+        scored = compute_5d_scores_regime(latest, ic_data, regime_series)
+    else:
+        scored = compute_5d_scores(latest, ic_data)
+
+    if "score_5d" not in scored.columns:
+        return {}
+
+    result = {}
+    for _, row in scored.iterrows():
+        code = row.get("ts_code", "")
+        s = row.get("score_5d", 0)
+        if pd.notna(s):
+            result[code] = float(s)
+
+    return result
+
+
 def _load_dynamic_weights():
     """加载因子扫描器输出的动态权重，失败时回退到config.BUY_FACTORS。
     返回 dict: {factor_name: float_weight}  (已含方向: long=正, short=负)
@@ -122,7 +175,9 @@ def generate_signal(top_n=TOP_N, session='afternoon'):
     # 1. Load data
     print("\n[1/6] Loading data ...")
     # Load from factor cache (pre-computed) for speed
-    _cache_file = Path(PROJECT_ROOT) / "data" / "cache" / "daily_full_factors.parquet"
+    _cache_file = Path(PROJECT_ROOT) / "data" / "cache" / "sample500_factors.parquet"
+    if not _cache_file.exists():
+        _cache_file = Path(PROJECT_ROOT) / "data" / "cache" / "daily_full_factors.parquet"
     if _cache_file.exists():
         df = pd.read_parquet(_cache_file)
         df["trade_date"] = pd.to_datetime(df["trade_date"])
@@ -264,6 +319,30 @@ def generate_signal(top_n=TOP_N, session='afternoon'):
             rule["position"] = min(rule["position"] * pos_mult, 1.0)
     except Exception as e:
         print(f"  Morning Brief: skipped ({e})")
+    
+    # === 6D Orthogonal Scoring (primary) ===
+    print("\n[6D] Computing 6D orthogonal dimension scores ...")
+    # Compute rolling regime for dynamic weighting
+    mkt = df.groupby("trade_date")["returns"].mean().sort_index()
+    mkt_ma20 = mkt.rolling(20, min_periods=10).mean()
+    _regime_map = {}
+    for dt, ma in mkt_ma20.items():
+        if pd.isna(ma): _regime_map[dt] = "unknown"
+        elif abs(ma) > 0.003: _regime_map[dt] = "trend"  # bull + bear merged
+        else: _regime_map[dt] = "sideways"
+    regime_series = pd.Series(_regime_map)
+
+    scores_6d = _compute_6d_score(df, scan_ics, regime_series=regime_series)
+    if scores_6d:
+        n_6d = len(scores_6d)
+        print(f"  6D scores computed for {n_6d} stocks")
+        # Use 6D scores as primary ranking
+        factor_weights = {}  # Reset - 6D handles its own weighting
+        use_6d = True
+    else:
+        print(f"  6D scoring failed, falling back to legacy weights")
+        use_6d = False
+
     # 7. Dynamic Weight Scoring (IC scanner based)
     print("\n[6/7] Building signal (dynamic weights) ...")
     factor_weights = _load_dynamic_weights()
@@ -292,20 +371,26 @@ def generate_signal(top_n=TOP_N, session='afternoon'):
 
     # Resolve stock names for ST/delisted filtering
     _code6 = df_latest["ts_code"].str.split(".").str[0]
-    from utils.name_resolver import _cache as _name_cache
-    _name_map = {c: _name_cache.get(c, c) for c in _code6}
+    _name_map = resolve_names(_code6)
     df_latest["name"] = _code6.map(_name_map)
 
-    composite = pd.Series(0.0, index=df_latest.index)
-    for col in active_factors:
-        w = factor_weights[col]
-        if w == 0:
-            continue
-        # Percentile rank: [0, 1], then center to [-0.5, +0.5]
-        rank = df_latest[col].rank(pct=True)
-        centered = rank - 0.5
-        composite += centered.fillna(0) * w
-    df_latest["composite_score"] = composite.values
+    # === 6D ORTHOGONAL SCORING ===
+    if use_6d and scores_6d:
+        # Use 6D dimension scores directly
+        df_latest["composite_score"] = df_latest["ts_code"].map(scores_6d).fillna(0).values
+        print(f"  Using 6D orthogonal scoring ({len(scores_6d)} stocks scored)")
+    else:
+        # Legacy: IC-weighted factor composite
+        composite = pd.Series(0.0, index=df_latest.index)
+        for col in active_factors:
+            w = factor_weights[col]
+            if w == 0:
+                continue
+            rank = df_latest[col].rank(pct=True)
+            centered = rank - 0.5
+            composite += centered.fillna(0) * w
+        df_latest["composite_score"] = composite.values
+        print(f"  Using legacy IC-weighted scoring ({len(active_factors)} factors)")
 
     # === MOMENTUM CHASE (20%) ===
     # Load LHB net buy scores and blend with mean reversion
@@ -479,7 +564,7 @@ def generate_signal(top_n=TOP_N, session='afternoon'):
             "weight": round(float(row["weight"]), 4),
             "score": round(float(row["composite_score"]), 4),
             "rank": int(row["rank"]),
-            "name": _name_cache.get(code, code),
+            "name": get_stock_name(code),
         })
 
     # Populate short_stocks output
@@ -490,7 +575,7 @@ def generate_signal(top_n=TOP_N, session='afternoon'):
             "code": code,
             "close": round(float(row["close"]), 2),
             "short_score": round(float(row["short_score"]), 4),
-            "name": _name_cache.get(code, code),
+            "name": get_stock_name(code),
         })
 
     # 输出
@@ -632,6 +717,7 @@ if __name__ == "__main__":
                         help="morning=用昨天数据(9:25), afternoon=用今天数据(14:30)")
     args = parser.parse_args()
     generate_signal(top_n=args.top_n, session=args.session)
+
 
 
 

@@ -13,7 +13,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from copy import deepcopy
 sys.path.insert(0, r"d:\claude\yinziwajue")
-from dual_session import should_execute_session, get_session_position_ratio, get_today_state, mark_executed, save_trade_state
+from config import vol_adjusted_size
+from dual_session import should_execute_session, get_session_position_ratio, load_trade_state, mark_executed, save_trade_state
 
 sys.stdout.reconfigure(encoding='utf-8')
 
@@ -22,9 +23,7 @@ SIGNAL_FILE = PROJECT_ROOT / "reports" / "latest_signal.json"
 ACCOUNT_FILE = PROJECT_ROOT / "paper_account.json"
 TRADE_LOG = PROJECT_ROOT / "reports" / "paper_trades.jsonl"
 
-STOP_LOSS = -0.05
-TAKE_PROFIT = 0.15
-TAKE_PROFIT_SELL_RATIO = 0.5
+from config import STOP_LOSS, TAKE_PROFIT, TAKE_PROFIT_SELL as TAKE_PROFIT_SELL_RATIO
 MAX_POSITIONS = 5
 
 
@@ -139,15 +138,15 @@ def run_check(acct, signal, position_ratio=None, realtime_prices=None):
             if price == 0:
                 price = cost  # fallback
             pnl = (price - cost) * qty
-            pnl_pct = (price - cost) / cost * 100 if cost > 0 else 0
+            pnl_pct = (price - cost) / cost if cost > 0 else 0
 
             action = "HOLD"
             if code not in top_codes:
                 action = "SELL (不在信号中)"
-            elif pnl_pct <= STOP_LOSS * 100:
-                action = f"STOP LOSS ({pnl_pct:.1f}%)"
-            elif pnl_pct >= TAKE_PROFIT * 100:
-                action = f"TAKE PROFIT ({pnl_pct:.1f}%)"
+            elif pnl_pct <= STOP_LOSS:
+                action = f"STOP LOSS ({pnl_pct:.1%})"
+            elif pnl_pct >= TAKE_PROFIT:
+                action = f"TAKE PROFIT ({pnl_pct:.1%})"
 
             name = pos.get("name", code)
             print(f"  {code:<10}{name:<10}{qty:<8}{cost:<10.2f}{price:<10.2f}{pnl:>+12.2f}  {action}")
@@ -231,20 +230,24 @@ def run_execute(acct, signal, position_ratio=None, realtime_prices=None):
     elif to_buy_count <= 0:
         print(f"  [SKIP] 已满仓 ({held_count}/{MAX_POSITIONS})")
     else:
-        budget_per_stock = cash * pos_ratio / to_buy_count
+        base_budget = cash * pos_ratio / to_buy_count
         bought = 0
 
         for s in signal.get("top_stocks", []):
             if bought >= to_buy_count:
                 break
             code = s["code"]
+            # 波动率调整仓位
+            stock_vol = s.get("volatility_20", 0.03)
+            vol_ratio = vol_adjusted_size(1.0, stock_vol)
+            budget = base_budget * vol_ratio
             if code in positions and positions[code].get("qty", 0) > 0:
                 continue
 
             price = s.get("close", 0)
             if price <= 0:
                 continue
-            shares = int(budget_per_stock / price / 100) * 100
+            shares = int(budget / price / 100) * 100
             if shares < 100:
                 continue
             cost = shares * price
@@ -327,8 +330,8 @@ def main():
         print(f"  [WARN] 实时价格获取失败，回退到信号收盘价")
 
     # 双时段逻辑：检查是否应该执行
-    state = get_today_state()
-    regime = signal.get("regime", "shock")
+    state = load_trade_state(PROJECT_ROOT / 'reports' / 'trade_state.json')
+    regime = signal.get("regime", "sideways")
 
     if args.execute:
         # 检查是否应该执行
@@ -346,7 +349,7 @@ def main():
         # 标记已执行
         state = mark_executed(state, args.session)
         state["regime"] = regime
-        save_trade_state(state)
+        save_trade_state(state, PROJECT_ROOT / "reports" / "trade_state.json")
     else:
         run_check(acct, signal, realtime_prices=realtime_prices)
         print(f"\n  session={args.session}, regime={regime}")

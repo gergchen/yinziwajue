@@ -6,11 +6,11 @@ def calc_daily_ic_series(df, factor_name, target_name="next_return", method="spe
     pair = df.dropna(subset=[factor_name, target_name])[[
         "trade_date", factor_name, target_name
     ]].copy()
-    if len(pair) < 1000:
+    if len(pair) < 500:
         return pd.Series(dtype=float)
 
     def _ic(grp):
-        if len(grp) < 30:
+        if len(grp) < 50:
             return None
         return grp[factor_name].corr(grp[target_name], method=method)
 
@@ -33,3 +33,4 @@ def calc_ic_stats(ic_series):
         "p_value": float(p_val),
         "win_rate": float((arr > 0).mean()),
     }
+

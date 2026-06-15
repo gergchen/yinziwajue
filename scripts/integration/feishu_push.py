@@ -18,20 +18,20 @@ import sys, os, json, urllib.request, urllib.error
 from datetime import datetime
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).parent
+PROJECT_ROOT = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 # ── Mimo LLM 配置（复用 Codex 的配置） ──
 MIMO_API_URL = "http://127.0.0.1:8788/v1/chat/completions"
 MIMO_MODEL = "mimo-v2.5-pro"
-MIMO_API_KEY = "sk-fe8d36854eb8400284ca3b55e92ce90a"
+MIMO_API_KEY = os.environ.get("MIMO_API_KEY", "")
 
 # ── 飞书 Webhook URL（从 monitor_config.json 读取） ──
 FEISHU_WEBHOOK = None
 
 def load_config():
     global FEISHU_WEBHOOK
-    cfg_file = PROJECT_ROOT / "monitor_config.json"
+    cfg_file = PROJECT_ROOT.parent.parent / "monitor_config.json"  # Project root
     if cfg_file.exists():
         with open(cfg_file, encoding="utf-8") as f:
             cfg = json.load(f)
@@ -333,3 +333,4 @@ if __name__ == "__main__":
         push_strategy()
     else:
         print(__doc__)
+

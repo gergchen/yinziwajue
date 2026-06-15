@@ -60,6 +60,7 @@ def download_all(
 
     #  计算收益列
     df = _compute_returns(df)
+    df = _validate_data(df)
 
     #  写出
     path = save_dir / "daily.parquet"
@@ -199,6 +200,43 @@ def _compute_returns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+
+def _validate_data(df: pd.DataFrame) -> pd.DataFrame:
+    """数据质量检查，记录异常但不删除数据"""
+    issues = []
+
+    # 1. close/vol 为 0 或负数
+    if "close" in df.columns:
+        bad_close = (df["close"] <= 0).sum()
+        if bad_close > 0:
+            issues.append(f"close<=0: {bad_close} rows")
+    if "vol" in df.columns:
+        bad_vol = (df["vol"] <= 0).sum()
+        if bad_vol > 0:
+            issues.append(f"vol<=0: {bad_vol} rows")
+
+    # 2. 极端涨跌幅 (>22%)
+    if "returns" in df.columns:
+        extreme = (df["returns"].abs() > 0.22).sum()
+        if extreme > 0:
+            issues.append(f"极端涨跌幅(|ret|>22%): {extreme} rows")
+
+    # 3. 每日股票数量检查
+    if "trade_date" in df.columns and "ts_code" in df.columns:
+        daily_counts = df.groupby("trade_date")["ts_code"].nunique()
+        median_count = daily_counts.median()
+        if median_count > 0:
+            low_days = (daily_counts < median_count * 0.5).sum()
+            if low_days > 0:
+                issues.append(f"股票数量异常日(低于中位数50%): {low_days} days")
+
+    if issues:
+        logger.warning("数据质量检查发现问题:\n  " + "\n  ".join(issues))
+    else:
+        logger.info("数据质量检查通过 (%s 行, %s 只股票)", len(df), df["ts_code"].nunique())
+
+    return df
+
 # ============================================================
 #  独立运行入口
 # ============================================================
@@ -210,3 +248,5 @@ if __name__ == "__main__":
         print("列名:", df.columns.tolist())
         print("日期范围:", df["trade_date"].min(), "->", df["trade_date"].max())
         print("股票数:", df["ts_code"].nunique())
+
+

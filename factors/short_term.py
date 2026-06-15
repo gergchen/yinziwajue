@@ -24,7 +24,7 @@ A股短线最有效的信号来源:
 """
 import pandas as pd
 import numpy as np
-from .base import Factor, register_factor
+from .base import Factor, register_factor, safe_groupby_apply
 
 
 @register_factor
@@ -33,7 +33,7 @@ class Rev1(Factor):
     description = "1日反转 (昨日收益取反, 跌多=看涨)"
 
     def compute(self, df: pd.DataFrame) -> pd.Series:
-        ret = df.groupby("ts_code")["close"].transform(lambda s: s.pct_change(1))
+        ret = df.groupby("ts_code")["close"].pct_change(1)
         return -ret  # 反转: 跌得越多, 因子值越高
 
 
@@ -66,7 +66,7 @@ class OvernightReturn(Factor):
         def _overnight(group: pd.DataFrame) -> pd.Series:
             prev_close = group["close"].shift(1)
             return (group["open"] - prev_close) / prev_close
-        return df.groupby("ts_code", group_keys=False).apply(_overnight)
+        return safe_groupby_apply(df, _overnight)
 
 
 @register_factor
@@ -135,7 +135,7 @@ class RangeCompress(Factor):
             atr5 = tr.rolling(5, min_periods=3).mean()
             atr20 = tr.rolling(20, min_periods=10).mean()
             return atr5 / atr20.replace(0, np.nan)
-        return df.groupby("ts_code", group_keys=False).apply(_compress)
+        return safe_groupby_apply(df, _compress)
 
 
 @register_factor
@@ -149,4 +149,5 @@ class Amihud5(Factor):
             amt = group["amount"].replace(0, np.nan)
             daily = abs_ret / amt * 1e8
             return daily.rolling(5, min_periods=3).mean()
-        return df.groupby("ts_code", group_keys=False).apply(_amihud)
+        return safe_groupby_apply(df, _amihud)
+
