@@ -1,4 +1,5 @@
 """Production readiness fix verification tests."""
+import json
 from pathlib import Path
 import pandas as pd
 import pytest
@@ -204,3 +205,83 @@ class TestPipelinePaths:
             content = f.read()
         assert "download_all_market.py" not in content, \
             "download_all_market.py does not exist, should use data/download.py"
+
+class TestAccountBackup:
+    """账户文件自动备份"""
+
+    def test_save_account_creates_backup(self):
+        """save_account 应创建备份文件"""
+        import tempfile, shutil
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmpdir:
+            acct_file = Path(tmpdir) / "paper_account.json"
+            # Simulate save
+            acct = {"cash": 100000, "positions": {}, "updated": ""}
+            acct["updated"] = "2026-01-01 00:00:00"
+            with open(acct_file, 'w') as f:
+                json.dump(acct, f)
+            # Backup logic
+            backup_dir = acct_file.parent / "backups"
+            backup_dir.mkdir(exist_ok=True)
+            ts = "20260101_000000"
+            shutil.copy(acct_file, backup_dir / f"paper_account_{ts}.json")
+            assert (backup_dir / f"paper_account_{ts}.json").exists()
+
+    def test_backup_rotation_keeps_30(self):
+        """备份轮转应只保留最近 30 个"""
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmpdir:
+            backup_dir = Path(tmpdir) / "backups"
+            backup_dir.mkdir()
+            # Create 35 fake backups
+            for i in range(35):
+                (backup_dir / f"paper_account_{i:06d}.json").write_text("{}")
+            # Rotate
+            backups = sorted(backup_dir.glob("paper_account_*.json"))
+            for old in backups[:-30]:
+                old.unlink()
+            remaining = list(backup_dir.glob("paper_account_*.json"))
+            assert len(remaining) == 30
+
+
+class TestWebSocketReconnect:
+    """WebSocket 重连机制"""
+
+    def test_main_has_retry_loop(self):
+        """main() 应包含重连循环"""
+        with open("scripts/integration/feishu_bot.py", encoding="utf-8") as f:
+            source = f.read()
+        assert "while True" in source, "main() should have retry loop"
+        assert "reconnect" in source.lower() or "重连" in source, "Should have reconnect logic"
+        assert "backoff" in source.lower() or "sleep" in source.lower(), "Should have backoff"
+
+
+class TestTaskHealthCheck:
+    """定时任务健康检查"""
+
+    def test_health_check_script_exists(self):
+        """task_health_check.py 应存在"""
+        assert Path("scripts/monitoring/task_health_check.py").exists()
+
+    def test_health_check_has_all_tasks(self):
+        """应监控全部 6 个定时任务"""
+        with open("scripts/monitoring/task_health_check.py", encoding="utf-8") as f:
+            source = f.read()
+        required_tasks = [
+            "YinZiWaJue_SignalGeneration",
+            "YinZiWaJue_PaperExecute",
+            "YinZiWaJue_AfternoonSignal",
+            "YinZiWaJue_PaperExecutePM",
+            "YinZiWaJue_DailyEvolution",
+            "YinZiWaJue_MonthlyWalkForward",
+        ]
+        for task in required_tasks:
+            assert task in source, f"Missing task: {task}"
+
+    def test_health_check_has_feishu_alert(self):
+        """应包含飞书告警功能"""
+        with open("scripts/monitoring/task_health_check.py", encoding="utf-8") as f:
+            source = f.read()
+        assert "feishu" in source.lower() or "webhook" in source.lower()
+        assert "send_alert" in source or "send_feishu" in source

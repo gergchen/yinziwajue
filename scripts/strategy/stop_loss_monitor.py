@@ -1,4 +1,4 @@
-﻿"""
+"""
 stop_loss_monitor.py — 盘中止损监控
 ====================================================
 每30分钟检查一次持仓，触发止损自动执行卖出
@@ -23,6 +23,8 @@ STOP_LOSS_PCT = -5.0  # From config.py
 TAKE_PROFIT_PCT = 15.0
 COOLDOWN_DAYS = 5       # 止损后冷却天数
 COOLDOWN_FILE = PROJECT_ROOT / "data" / "stop_loss_cooldown.json"
+SIGNAL_FILE = PROJECT_ROOT / "reports" / "latest_signal.json"
+STOP_LOSS_BY_REGIME = {"bull": -5.0, "sideways": -7.0, "high_vol": -8.0, "bear": -10.0}
 
 def get_regime_stop_loss():
     """根据当前市场状态返回对应的止损线"""
@@ -252,6 +254,7 @@ def _execute_stop_loss(acct, triggers):
         log(f"  EXECUTED: SELL {code} {t['name']} qty={qty} price={price:.2f} pnl={pnl:+,.0f}")
 
     # Save account
+    import shutil
     acct["cash"] = round(cash, 2)
     acct["positions"] = positions
     acct["trades"] = trades
@@ -259,6 +262,14 @@ def _execute_stop_loss(acct, triggers):
 
     with open(ACCOUNT_FILE, "w", encoding="utf-8") as f:
         json.dump(acct, f, ensure_ascii=False, indent=2)
+    # 自动备份
+    backup_dir = ACCOUNT_FILE.parent / "backups"
+    backup_dir.mkdir(exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    shutil.copy(ACCOUNT_FILE, backup_dir / f"paper_account_{ts}.json")
+    backups = sorted(backup_dir.glob("paper_account_*.json"))
+    for old in backups[:-30]:
+        old.unlink()
     log(f"  Account saved. Cash: {cash:,.0f}")
 
 
@@ -287,3 +298,5 @@ if __name__ == "__main__":
         if not triggers:
             print("All positions safe")
         sys.exit(0 if not triggers else 1)
+
+

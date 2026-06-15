@@ -42,9 +42,19 @@ def load_account():
 
 
 def save_account(acct):
+    import shutil
     acct["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with open(ACCOUNT_FILE, 'w', encoding='utf-8') as f:
         json.dump(acct, f, ensure_ascii=False, indent=2)
+    # 自动备份
+    backup_dir = ACCOUNT_FILE.parent / "backups"
+    backup_dir.mkdir(exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    shutil.copy(ACCOUNT_FILE, backup_dir / f"paper_account_{ts}.json")
+    # 只保留最近 30 个备份
+    backups = sorted(backup_dir.glob("paper_account_*.json"))
+    for old in backups[:-30]:
+        old.unlink()
 
 
 def fetch_realtime_prices(codes):

@@ -10,6 +10,7 @@ Usage:
 """
 import json
 import sys
+import time
 import re
 import os
 import glob as globmod
@@ -683,13 +684,6 @@ def main():
         "", ""
     ).register_p2_im_message_receive_v1(on_message).build()
 
-    cli = lark.ws.Client(
-        APP_ID,
-        APP_SECRET,
-        event_handler=event_handler,
-        log_level=lark.LogLevel.DEBUG,
-    )
-
     tools_str = ", ".join(t["function"]["name"] for t in TOOLS)
     print("\n=== Feishu Full-Feature Bot ===")
     print("  App ID: %s" % APP_ID)
@@ -701,7 +695,26 @@ def main():
     print("=" * 40)
     print("Waiting for messages...\n")
 
-    cli.start()
+    backoff = 10
+    while True:
+        try:
+            cli = lark.ws.Client(
+                APP_ID,
+                APP_SECRET,
+                event_handler=event_handler,
+                log_level=lark.LogLevel.DEBUG,
+            )
+            cli.start()  # blocking
+        except KeyboardInterrupt:
+            print("Bot stopped by user")
+            break
+        except Exception as e:
+            print("WS disconnected: %s, reconnecting in %ds..." % (e, backoff))
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 300)  # exponential backoff, max 5 min
+        else:
+            # Normal exit (shouldn't happen, but reset backoff)
+            backoff = 10
 
 
 if __name__ == "__main__":
